@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>安装线效率计算器（简易版）</title>
+<style>
+  :root{
+    --teal:#209CB5;
+    --teal-dark:#17879e;
+    --navy:#123847;
+    --navy2:#0e2c3a;
+    --bg:#eef3f5;
+    --card:#ffffff;
+    --card-border:#dbe6ea;
+    --text:#17292f;
+    --muted:#6b828a;
+    --input-bg:#f7fafb;
+    --input-border:#c8d8de;
+    --danger:#d93a2b;
+    --shadow:0 2px 12px rgba(18,56,71,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c1a20;
+      --card:#152a33;
+      --card-border:#243f4a;
+      --text:#e8f2f4;
+      --muted:#8faab2;
+      --input-bg:#0f232c;
+      --input-border:#2c4a56;
+      --shadow:0 2px 12px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,-apple-system,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  button,select,input{font-family:inherit}
+  button,[role="button"],select,input:not([type="checkbox"],[type="radio"]){min-height:48px}
+
+  .wrap{max-width:640px;margin:0 auto;padding:14px 14px 28px}
+
+  .topbar{
+    background:linear-gradient(135deg,var(--navy) 0%,#175d72 100%);
+    border-radius:18px;
+    padding:18px 16px 16px;
+    color:#fff;
+    box-shadow:var(--shadow);
+  }
+  .topbar .hint{font-size:13px;color:#a8ccd6;margin:0 0 12px;line-height:1.5}
+  .top-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:420px){.top-grid{grid-template-columns:1fr}}
+  .field label{display:block;font-size:12px;font-weight:600;letter-spacing:.04em;color:#9fc6d1;margin-bottom:6px}
+  .field select,.field input{
+    width:100%;border:1px solid rgba(255,255,255,.25);border-radius:12px;
+    background:rgba(255,255,255,.12);color:#fff;font-size:17px;font-weight:600;
+    padding:10px 12px;outline:none;
+  }
+  .field select option{color:#17292f;background:#fff}
+  .field input[type="date"]{color-scheme:dark}
+  .field input::placeholder{color:rgba(255,255,255,.55);font-weight:400;font-size:15px}
+  .field.full{grid-column:1/-1}
+  .field select:focus,.field input:focus{border-color:var(--teal);background:rgba(255,255,255,.18)}
+
+  .result{
+    margin-top:14px;background:var(--navy2);border-radius:18px;color:#fff;
+    padding:20px 16px 16px;box-shadow:var(--shadow);text-align:center;
+    position:relative;overflow:hidden;
+  }
+  .result::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--teal)}
+  .result .r-label{font-size:13px;color:#9fc6d1;font-weight:600;letter-spacing:.06em}
+  .result .r-name{font-size:15px;color:#d6e9ee;margin-top:2px;font-weight:600}
+  .eff-row{display:flex;align-items:baseline;justify-content:center;gap:4px;margin:2px 0 4px}
+  .eff-num{font-size:76px;line-height:1;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .eff-pct{font-size:30px;font-weight:700;color:#cfe6ec}
+  .verdict{
+    display:inline-block;font-size:16px;font-weight:700;line-height:1.4;
+    padding:7px 16px;border-radius:999px;margin:6px 0 4px;
+  }
+  .v-low{background:#fde8e5;color:#b42318}
+  .v-slight{background:#fef3e0;color:#9a6206}
+  .v-ok{background:#e2f4ec;color:#0f7a4d}
+  .v-tight{background:#fff3d6;color:#8a6100}
+  .v-over{background:#d93a2b;color:#fff}
+  .v-none{background:rgba(255,255,255,.14);color:#cfe6ec}
+  .verdict-sub{font-size:13px;color:#a8ccd6;line-height:1.5;min-height:20px}
+  .bar-track{height:10px;border-radius:999px;background:rgba(255,255,255,.16);margin:14px 2px 6px;position:relative}
+  .bar-fill{height:100%;border-radius:999px;background:var(--teal);transition:width .25s ease;max-width:100%}
+  .bar-marks{display:flex;justify-content:space-between;font-size:11px;color:#7fa8b5;padding:0 2px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+  .stat{background:rgba(255,255,255,.08);border-radius:12px;padding:10px 6px}
+  .stat b{display:block;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+  .stat span{font-size:12px;color:#9fc6d1}
+  .need-row{
+    margin-top:10px;background:rgba(255,255,255,.08);border-radius:12px;
+    padding:11px 12px;font-size:15px;line-height:1.5;
+  }
+  .need-row b{font-size:18px;font-variant-numeric:tabular-nums}
+  .need-row.warn b{color:#ffb3ab}
+  .target-compare{
+    margin-top:10px;background:rgba(255,255,255,.08);border-radius:12px;
+    padding:11px 12px;font-size:15px;line-height:1.6;text-align:center;
+  }
+  .target-compare[hidden]{display:none}
+  .target-compare .t-main{font-variant-numeric:tabular-nums}
+  .target-compare .t-main b{font-size:17px}
+  .target-badge{
+    display:inline-block;font-size:14px;font-weight:700;line-height:1.4;
+    padding:4px 12px;border-radius:999px;margin-left:6px;vertical-align:1px;white-space:nowrap;
+  }
+  .target-badge.ok{background:#e2f4ec;color:#0f7a4d}
+  .target-badge.miss{background:#fde8e5;color:#b42318}
+  .suggest-row[hidden]{display:none}
+  .suggest-row b{color:#7dd3e0}
+  .formula{font-size:12px;color:#7fa8b5;margin-top:12px;line-height:1.6}
+
+  .section{
+    margin-top:14px;background:var(--card);border:1px solid var(--card-border);
+    border-radius:18px;padding:16px 14px;box-shadow:var(--shadow);
+  }
+  .section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .section-head h2{font-size:17px;margin:0;font-weight:700}
+  .section-head .count{font-size:13px;color:var(--muted)}
+
+  .prod{
+    border:1px solid var(--card-border);border-radius:14px;padding:12px;
+    margin-bottom:10px;background:var(--input-bg);
+  }
+  .prod-top{display:flex;gap:8px;align-items:flex-start}
+  .prod-name{flex:1}
+  .prod label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px}
+  .prod input{
+    width:100%;border:1.5px solid var(--input-border);border-radius:10px;
+    background:var(--card);color:var(--text);font-size:17px;padding:10px 12px;outline:none;
+  }
+  .prod input:focus{border-color:var(--teal)}
+  .prod input[type="number"]{font-variant-numeric:tabular-nums}
+  .prod-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .del-btn{
+    flex:none;width:48px;height:48px;border-radius:10px;border:1.5px solid var(--input-border);
+    background:var(--card);color:var(--danger);font-size:20px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;margin-top:17px;
+  }
+  .del-btn:active{background:#fde8e5}
+  .add-btn{
+    width:100%;border:2px dashed var(--teal);background:transparent;color:var(--teal-dark);
+    font-size:16px;font-weight:700;border-radius:12px;padding:13px;cursor:pointer;min-height:52px;
+  }
+  @media (prefers-color-scheme: dark){.add-btn{color:#4fc3d8}}
+  .add-btn:active{background:rgba(32,156,181,.1)}
+
+  .attend-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .attend-grid .field label{color:var(--muted);font-size:13px}
+  .attend-grid input{
+    width:100%;border:1.5px solid var(--input-border);border-radius:12px;
+    background:var(--input-bg);color:var(--text);font-size:24px;font-weight:700;
+    text-align:center;padding:12px 8px;outline:none;font-variant-numeric:tabular-nums;
+  }
+  .attend-grid input:focus{border-color:var(--teal)}
+  .attend-grid .unit{font-size:12px;color:var(--muted);text-align:center;margin-top:5px}
+  .attend-grid .target-field{grid-column:1/-1}
+  .attend-grid .target-field input{border-color:var(--teal);background:rgba(32,156,181,.07);font-size:28px}
+  .attend-grid .target-field label{font-size:14px;color:var(--text)}
+
+  .actions{margin-top:16px;display:flex;gap:10px}
+  .clear-btn{
+    flex:1;border:1.5px solid var(--input-border);background:var(--card);color:var(--muted);
+    font-size:15px;font-weight:600;border-radius:12px;padding:13px;cursor:pointer;min-height:52px;
+  }
+  .clear-btn.confirm{border-color:var(--danger);color:var(--danger);background:#fde8e5}
+  .save-note{font-size:12px;color:var(--muted);text-align:center;margin-top:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <p class="hint">填当天排产、人数、出勤时间和本线目标效率，下面立刻出本线效率和达标情况。</p>
+    <div class="top-grid">
+      <div class="field">
+        <label for="lineSelect">线别</label>
+        <select id="lineSelect">
+          <option>安装1线</option><option>安装2线</option><option>安装3线</option>
+          <option>安装4线</option><option>安装5线</option><option>安装6线</option>
+          <option>安装7线</option><option>安装8线</option><option>安装9线</option>
+          <option>安装10线</option><option>安装11线</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="dateInput">日期</label>
+        <input type="date" id="dateInput" />
+      </div>
+      <div class="field full">
+        <label for="lineName">线别名称（可改名）</label>
+        <input type="text" id="lineName" placeholder="如：安装4线" autocomplete="off" />
+      </div>
+    </div>
+  </div>
+
+  <div class="result" aria-live="polite">
+    <div class="r-label">当天本线效率</div>
+    <div class="r-name" id="rName">安装4线</div>
+    <div class="eff-row"><span class="eff-num" id="effNum">--</span><span class="eff-pct" id="effPct"></span></div>
+    <div><span class="verdict v-none" id="verdict">待填写</span></div>
+    <div class="verdict-sub" id="verdictSub">填好排产、人数和出勤时间后自动计算</div>
+    <div class="target-compare" id="targetRow" hidden><span class="t-main" id="targetText"></span><span class="target-badge" id="targetBadge"></span></div>
+    <div class="bar-track"><div class="bar-fill" id="barFill" style="width:0%"></div></div>
+    <div class="bar-marks"><span>0%</span><span>70%</span><span>85%</span><span>100%</span><span>110%+</span></div>
+    <div class="stats">
+      <div class="stat"><b id="stdHours">0.0 h</b><span>标准工时合计</span></div>
+      <div class="stat"><b id="attHours">0.0 h</b><span>出勤工时合计</span></div>
+      <div class="stat"><b id="totalQty">0 件</b><span>排产总件数</span></div>
+    </div>
+    <div class="need-row" id="needRow">干完当天排产，需每人 <b>-- h</b></div>
+    <div class="need-row suggest-row" id="suggestRow" hidden></div>
+    <div class="formula">效率 = 标准工时合计 ÷ 出勤工时合计<br>标准工时 = Σ（排产量 × 标准工时秒/件）÷ 3600<br>建议人数 = 标准工时 ÷ 每人出勤时间 ÷ 目标效率（向上取整）</div>
+  </div>
+
+  <div class="section">
+    <div class="section-head"><h2>① 当天排产计划</h2><span class="count" id="prodCount"></span></div>
+    <div id="prodList"></div>
+    <button class="add-btn" id="addBtn" type="button">＋ 添加一个产品</button>
+  </div>
+
+  <div class="section">
+    <div class="section-head"><h2>② 出勤人数、时间与目标</h2></div>
+    <div class="attend-grid">
+      <div class="field">
+        <label for="headcount">出勤人数</label>
+        <input type="number" id="headcount" inputmode="numeric" min="0" step="1" placeholder="0" />
+        <div class="unit">人</div>
+      </div>
+      <div class="field">
+        <label for="hoursPer">每人出勤时间</label>
+        <input type="number" id="hoursPer" inputmode="decimal" min="0" step="0.5" placeholder="11.5" />
+        <div class="unit">小时 / 人（默认 11.5）</div>
+      </div>
+      <div class="field target-field">
+        <label for="targetEff">目标效率 (%)</label>
+        <input type="number" id="targetEff" inputmode="decimal" min="0" max="200" step="1" placeholder="如：90" />
+        <div class="unit">% · 本线当天自己填，填了才显示达标对比；不填只看实际效率</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="clear-btn" id="clearBtn" type="button">清空重填</button>
+  </div>
+  <p class="save-note">填写内容自动保存在这台手机/电脑上，关掉页面不会丢。</p>
+
+</div>
+
+<script>
+(function(){
+  var KEY = 'anzhuang-jianyi-calc-v1';
+  var lineSelect = document.getElementById('lineSelect');
+  var lineName = document.getElementById('lineName');
+  var dateInput = document.getElementById('dateInput');
+  var prodList = document.getElementById('prodList');
+  var prodCount = document.getElementById('prodCount');
+  var addBtn = document.getElementById('addBtn');
+  var headcountEl = document.getElementById('headcount');
+  var hoursPerEl = document.getElementById('hoursPer');
+  var targetEffEl = document.getElementById('targetEff');
+  var clearBtn = document.getElementById('clearBtn');
+
+  var effNum = document.getElementById('effNum');
+  var effPct = document.getElementById('effPct');
+  var rName = document.getElementById('rName');
+  var verdict = document.getElementById('verdict');
+  var verdictSub = document.getElementById('verdictSub');
+  var barFill = document.getElementById('barFill');
+  var stdHoursEl = document.getElementById('stdHours');
+  var attHoursEl = document.getElementById('attHours');
+  var totalQtyEl = document.getElementById('totalQty');
+  var needRow = document.getElementById('needRow');
+  var targetRow = document.getElementById('targetRow');
+  var targetText = document.getElementById('targetText');
+  var targetBadge = document.getElementById('targetBadge');
+  var suggestRow = document.getElementById('suggestRow');
+
+  function todayStr(){
+    var d = new Date();
+    var m = String(d.getMonth()+1).padStart(2,'0');
+    var day = String(d.getDate()).padStart(2,'0');
+    return d.getFullYear()+'-'+m+'-'+day;
+  }
+
+  function defaultState(){
+    return {
+      line: '安装4线',
+      lineName: '安装4线',
+      date: todayStr(),
+      products: [{ name:'网球架_MAC-25043', qty:200, std:1004.8 }],
+      headcount: 8,
+      hoursPer: 11.5,
+      targetEff: ''
+    };
+  }
+
+  function loadState(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(!raw) return null;
+      var s = JSON.parse(raw);
+      if(!s || !Array.isArray(s.products)) return null;
+      return s;
+    }catch(e){ return null; }
+  }
+
+  function saveState(){
+    try{
+      localStorage.setItem(KEY, JSON.stringify(collect()));
+    }catch(e){}
+  }
+
+  function collect(){
+    var products = [];
+    var rows = prodList.querySelectorAll('.prod');
+    rows.forEach(function(row){
+      products.push({
+        name: row.querySelector('.p-name').value.trim(),
+        qty: parseFloat(row.querySelector('.p-qty').value) || 0,
+        std: parseFloat(row.querySelector('.p-std').value) || 0
+      });
+    });
+    return {
+      line: lineSelect.value,
+      lineName: lineName.value.trim(),
+      date: dateInput.value,
+      products: products,
+      headcount: parseFloat(headcountEl.value) || 0,
+      hoursPer: hoursPerEl.value === '' ? '' : (parseFloat(hoursPerEl.value) || 0),
+      targetEff: targetEffEl.value === '' ? '' : (parseFloat(targetEffEl.value) || 0)
+    };
+  }
+
+  function makeRow(p){
+    var div = document.createElement('div');
+    div.className = 'prod';
+    div.innerHTML =
+      '<div class="prod-top">' +
+        '<div class="prod-name"><label>产品名称</label>' +
+        '<input type="text" class="p-name" placeholder="如：网球架_MAC-25043" autocomplete="off"></div>' +
+        '<button type="button" class="del-btn" aria-label="删除这一行">×</button>' +
+      '</div>' +
+      '<div class="prod-nums">' +
+        '<div><label>当日排产量（件）</label><input type="number" class="p-qty" inputmode="numeric" min="0" step="1" placeholder="0"></div>' +
+        '<div><label>标准工时（秒/件）</label><input type="number" class="p-std" inputmode="decimal" min="0" step="0.1" placeholder="0"></div>' +
+      '</div>';
+    div.querySelector('.p-name').value = p && p.name ? p.name : '';
+    div.querySelector('.p-qty').value = p && p.qty ? p.qty : '';
+    div.querySelector('.p-std').value = p && p.std ? p.std : '';
+    div.querySelector('.del-btn').addEventListener('click', function(){
+      div.remove();
+      if(!prodList.querySelector('.prod')) addRow(null);
+      update();
+    });
+    div.querySelectorAll('input').forEach(function(inp){
+      inp.addEventListener('input', update);
+    });
+    return div;
+  }
+
+  function addRow(p){
+    prodList.appendChild(makeRow(p));
+  }
+
+  function fmt(n, digits){
+    return n.toLocaleString('zh-CN',{minimumFractionDigits:digits, maximumFractionDigits:digits});
+  }
+
+  function update(){
+    var s = collect();
+    var displayName = s.lineName || s.line;
+    rName.textContent = displayName + (s.date ? ' · ' + s.date : '');
+
+    var totalSec = 0, totalQty = 0;
+    s.products.forEach(function(p){ totalSec += p.qty * p.std; totalQty += p.qty; });
+    var stdH = totalSec / 3600;
+    var hc = s.headcount || 0;
+    var hp = s.hoursPer === '' ? 11.5 : (s.hoursPer || 0);
+    var attH = hc * hp;
+
+    stdHoursEl.textContent = fmt(stdH,1) + ' h';
+    attHoursEl.textContent = fmt(attH,1) + ' h';
+    totalQtyEl.textContent = fmt(totalQty,0) + ' 件';
+    prodCount.textContent = s.products.length + ' 个产品';
+
+    var needPer = hc > 0 ? stdH / hc : null;
+    if(needPer === null || stdH === 0){
+      needRow.innerHTML = '干完当天排产，需每人 <b>-- h</b>';
+      needRow.classList.remove('warn');
+    }else{
+      needRow.innerHTML = '干完当天排产，需每人 <b>' + fmt(needPer,1) + ' h</b>' +
+        (hp ? '（出勤 ' + fmt(hp,1) + ' h/人）' : '');
+      needRow.classList.toggle('warn', hp > 0 && needPer > hp);
+    }
+
+    var target = (s.targetEff === '' || s.targetEff === undefined || s.targetEff === null) ? null : (parseFloat(s.targetEff) || 0);
+    if(!(target > 0)) target = null;
+
+    if(attH <= 0 || stdH <= 0){
+      effNum.textContent = '--'; effPct.textContent = '';
+      verdict.textContent = '待填写'; verdict.className = 'verdict v-none';
+      verdictSub.textContent = attH <= 0 ? '请填写出勤人数和出勤时间' : '请填写排产计划（排产量和标准工时）';
+      barFill.style.width = '0%'; barFill.style.background = 'var(--teal)';
+      targetRow.hidden = true;
+      suggestRow.hidden = true;
+    }else{
+      var eff = stdH / attH * 100;
+      effNum.textContent = fmt(eff,1); effPct.textContent = '%';
+      var cls, main, sub, color;
+      if(eff < 70){ cls='v-low'; main='偏低'; sub='人多或活少，可考虑调人支援其他线或增加排产'; color='#e0655a'; }
+      else if(eff < 85){ cls='v-slight'; main='略低'; sub='安排偏松，还有余量可承接更多排产'; color='#e8a33d'; }
+      else if(eff <= 100){ cls='v-ok'; main='合理'; sub='人数与排产匹配，按计划执行即可'; color='#2fbf8f'; }
+      else if(eff <= 110){ cls='v-tight'; main='偏紧'; sub='排得比较满，留意进度，必要时提前协调支援'; color='#e8a33d'; }
+      else { cls='v-over'; main='过高'; sub='当天可能干不完，建议加人或减少排产'; color='#d93a2b'; }
+      verdict.textContent = main; verdict.className = 'verdict ' + cls;
+      verdictSub.textContent = sub;
+      barFill.style.width = Math.min(eff/110*100, 100) + '%';
+      barFill.style.background = color;
+
+      if(target === null){
+        targetRow.hidden = true;
+        suggestRow.hidden = true;
+      }else{
+        var diff = eff - target;
+        var diffTxt = (diff >= 0 ? '+' : '−') + fmt(Math.abs(diff),1);
+        targetText.innerHTML = '目标 <b>' + fmt(target, target % 1 === 0 ? 0 : 1) + '%</b> · 差 <b>' + diffTxt + ' 个百分点</b>';
+        if(diff >= 0){
+          targetBadge.textContent = '已达标';
+          targetBadge.className = 'target-badge ok';
+        }else{
+          targetBadge.textContent = '未达标，还差 ' + fmt(Math.abs(diff),1) + ' 个百分点';
+          targetBadge.className = 'target-badge miss';
+        }
+        targetRow.hidden = false;
+
+        if(hp > 0 && hc > 0){
+          var suggested = Math.ceil(stdH / hp / (target/100));
+          if(suggested < 1) suggested = 1;
+          var delta = suggested - hc;
+          var deltaTxt;
+          if(delta > 0) deltaTxt = '比现人数多 ' + delta + ' 人，需加 ' + delta + ' 人';
+          else if(delta < 0) deltaTxt = '比现人数少 ' + Math.abs(delta) + ' 人，可调出 ' + Math.abs(delta) + ' 人支援';
+          else deltaTxt = '与现人数一致，人数正好';
+          suggestRow.innerHTML = '按目标 <b>' + fmt(target, target % 1 === 0 ? 0 : 1) + '%</b> 建议 <b>' + suggested + ' 人</b>（现 ' + hc + ' 人，' + deltaTxt + '）';
+          suggestRow.hidden = false;
+        }else{
+          suggestRow.hidden = true;
+        }
+      }
+    }
+    saveState();
+  }
+
+  function applyState(s){
+    lineSelect.value = s.line || '安装1线';
+    lineName.value = s.lineName || s.line || '';
+    dateInput.value = s.date || todayStr();
+    prodList.innerHTML = '';
+    (s.products && s.products.length ? s.products : [null]).forEach(addRow);
+    headcountEl.value = s.headcount ? s.headcount : '';
+    hoursPerEl.value = (s.hoursPer === '' || s.hoursPer === undefined || s.hoursPer === null) ? 11.5 : s.hoursPer;
+    targetEffEl.value = (s.targetEff === '' || s.targetEff === undefined || s.targetEff === null) ? '' : s.targetEff;
+    update();
+  }
+
+  lineSelect.addEventListener('change', function(){
+    lineName.value = lineSelect.value;
+    update();
+  });
+  lineName.addEventListener('input', update);
+  dateInput.addEventListener('change', update);
+  dateInput.addEventListener('input', update);
+  headcountEl.addEventListener('input', update);
+  hoursPerEl.addEventListener('input', update);
+  targetEffEl.addEventListener('input', update);
+  addBtn.addEventListener('click', function(){
+    addRow(null);
+    var rows = prodList.querySelectorAll('.prod');
+    var last = rows[rows.length-1];
+    if(last) last.querySelector('.p-name').focus();
+    update();
+  });
+
+  var clearArmed = false, clearTimer = null;
+  clearBtn.addEventListener('click', function(){
+    if(!clearArmed){
+      clearArmed = true;
+      clearBtn.textContent = '再点一次确认清空';
+      clearBtn.classList.add('confirm');
+      clearTimer = setTimeout(function(){
+        clearArmed = false;
+        clearBtn.textContent = '清空重填';
+        clearBtn.classList.remove('confirm');
+      }, 3000);
+      return;
+    }
+    clearTimeout(clearTimer);
+    clearArmed = false;
+    clearBtn.textContent = '清空重填';
+    clearBtn.classList.remove('confirm');
+    try{ localStorage.removeItem(KEY); }catch(e){}
+    applyState({
+      line: lineSelect.value,
+      lineName: lineSelect.value,
+      date: todayStr(),
+      products: [{ name:'', qty:'', std:'' }],
+      headcount: '',
+      hoursPer: 11.5,
+      targetEff: ''
+    });
+  });
+
+  applyState(loadState() || defaultState());
+})();
+</script>
+</body>
+</html>
