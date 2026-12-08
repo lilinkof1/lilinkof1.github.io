@@ -48,6 +48,7 @@
 
   .wrap{max-width:640px;margin:0 auto;padding:14px 14px 28px}
 
+  /* ---------- top: line + date ---------- */
   .topbar{
     background:linear-gradient(135deg,var(--navy) 0%,#175d72 100%);
     border-radius:18px;
@@ -70,6 +71,7 @@
   .field.full{grid-column:1/-1}
   .field select:focus,.field input:focus{border-color:var(--teal);background:rgba(255,255,255,.18)}
 
+  /* ---------- result ---------- */
   .result{
     margin-top:14px;background:var(--navy2);border-radius:18px;color:#fff;
     padding:20px 16px 16px;box-shadow:var(--shadow);text-align:center;
@@ -120,8 +122,18 @@
   .target-badge.miss{background:#fde8e5;color:#b42318}
   .suggest-row[hidden]{display:none}
   .suggest-row b{color:#7dd3e0}
+  .gap-card{
+    margin-top:10px;background:rgba(32,156,181,.14);border:1px solid rgba(125,211,224,.35);
+    border-radius:12px;padding:11px 12px;font-size:15px;line-height:1.6;text-align:left;
+  }
+  .gap-card[hidden]{display:none}
+  .gap-card .gap-title{font-weight:700;margin-bottom:2px}
+  .gap-card .gap-row{margin-top:5px}
+  .gap-card .gap-row[hidden]{display:none}
+  .gap-card .gap-row b{color:#7dd3e0;font-variant-numeric:tabular-nums}
   .formula{font-size:12px;color:#7fa8b5;margin-top:12px;line-height:1.6}
 
+  /* ---------- sections ---------- */
   .section{
     margin-top:14px;background:var(--card);border:1px solid var(--card-border);
     border-radius:18px;padding:16px 14px;box-shadow:var(--shadow);
@@ -182,6 +194,7 @@
 <body>
 <div class="wrap">
 
+  <!-- 线别 + 日期 -->
   <div class="topbar">
     <p class="hint">填当天排产、人数、出勤时间和本线目标效率，下面立刻出本线效率和达标情况。</p>
     <div class="top-grid">
@@ -205,6 +218,7 @@
     </div>
   </div>
 
+  <!-- 结果 -->
   <div class="result" aria-live="polite">
     <div class="r-label">当天本线效率</div>
     <div class="r-name" id="rName">安装4线</div>
@@ -221,15 +235,22 @@
     </div>
     <div class="need-row" id="needRow">干完当天排产，需每人 <b>-- h</b></div>
     <div class="need-row suggest-row" id="suggestRow" hidden></div>
-    <div class="formula">效率 = 标准工时合计 ÷ 出勤工时合计<br>标准工时 = Σ（排产量 × 标准工时秒/件）÷ 3600<br>建议人数 = 标准工时 ÷ 每人出勤时间 ÷ 目标效率（向上取整）</div>
+    <div class="gap-card" id="gapCard" hidden>
+      <div class="gap-title" id="gapTitle">补排产建议</div>
+      <div class="gap-row" id="gapRow1"></div>
+      <div class="gap-row" id="gapRow2"></div>
+    </div>
+    <div class="formula">效率 = 标准工时合计 ÷ 出勤工时合计<br>标准工时 = Σ（排产量 × 标准工时秒/件）÷ 3600<br>建议人数 = 标准工时 ÷ 每人出勤时间 ÷ 目标效率（向上取整）<br>需补标准工时 = 目标效率 × 出勤工时合计 − 标准工时合计<br>建议一再排件数 = 需补标准工时 × 3600 ÷ 最后一个产品的秒/件（向上取整）</div>
   </div>
 
+  <!-- 排产计划 -->
   <div class="section">
     <div class="section-head"><h2>① 当天排产计划</h2><span class="count" id="prodCount"></span></div>
     <div id="prodList"></div>
     <button class="add-btn" id="addBtn" type="button">＋ 添加一个产品</button>
   </div>
 
+  <!-- 出勤 + 目标 -->
   <div class="section">
     <div class="section-head"><h2>② 出勤人数、时间与目标</h2></div>
     <div class="attend-grid">
@@ -286,6 +307,10 @@
   var targetText = document.getElementById('targetText');
   var targetBadge = document.getElementById('targetBadge');
   var suggestRow = document.getElementById('suggestRow');
+  var gapCard = document.getElementById('gapCard');
+  var gapTitle = document.getElementById('gapTitle');
+  var gapRow1 = document.getElementById('gapRow1');
+  var gapRow2 = document.getElementById('gapRow2');
 
   function todayStr(){
     var d = new Date();
@@ -415,6 +440,7 @@
       barFill.style.width = '0%'; barFill.style.background = 'var(--teal)';
       targetRow.hidden = true;
       suggestRow.hidden = true;
+      gapCard.hidden = true;
     }else{
       var eff = stdH / attH * 100;
       effNum.textContent = fmt(eff,1); effPct.textContent = '%';
@@ -432,6 +458,7 @@
       if(target === null){
         targetRow.hidden = true;
         suggestRow.hidden = true;
+        gapCard.hidden = true;
       }else{
         var diff = eff - target;
         var diffTxt = (diff >= 0 ? '+' : '−') + fmt(Math.abs(diff),1);
@@ -458,6 +485,31 @@
         }else{
           suggestRow.hidden = true;
         }
+
+        var gapH = target/100 * attH - stdH;
+        if(gapH <= 0){
+          gapTitle.textContent = '补排产建议';
+          gapRow1.innerHTML = '已达到目标效率，<b>不用再增加排产</b>';
+          gapRow1.hidden = false;
+          gapRow2.hidden = true;
+        }else{
+          gapTitle.textContent = '想达到目标 ' + fmt(target, target % 1 === 0 ? 0 : 1) + '%，两个补排产建议';
+          var cur = null;
+          for(var i = s.products.length - 1; i >= 0; i--){
+            if(s.products[i].std > 0){ cur = s.products[i]; break; }
+          }
+          if(cur){
+            var addQty = Math.ceil(gapH * 3600 / cur.std);
+            var curName = cur.name ? cur.name : '当前产品';
+            gapRow1.innerHTML = '建议一：<b>' + curName + '</b> 再排 <b>' + fmt(addQty,0) + ' 件</b>（按 ' + fmt(cur.std, cur.std % 1 === 0 ? 0 : 1) + ' 秒/件折算）';
+          }else{
+            gapRow1.innerHTML = '建议一：产品还没填标准工时，暂时算不出件数';
+          }
+          gapRow1.hidden = false;
+          gapRow2.innerHTML = '建议二：这个产品没那么多货可加时，换其他产品再排约 <b>' + fmt(gapH,1) + ' 标准工时</b> 的量，也能达到目标';
+          gapRow2.hidden = false;
+        }
+        gapCard.hidden = false;
       }
     }
     saveState();
