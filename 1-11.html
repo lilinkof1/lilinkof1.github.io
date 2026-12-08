@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>安装线效率计算器（1—11线）</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem}
+:root{
+--brand:#209CB5; --brand-dark:#0f6e82; --brand-light:#e6f4f7;
+--navy:#1c2e3a; --bg:#eef3f5; --card:#ffffff; --line:#dde6e9;
+--text:#1c2e3a; --muted:#6b7f88;
+--green:#178a5b; --green-bg:#e2f4ea;
+--yellow:#9a6b00; --yellow-bg:#fdf0c3;
+--orange:#c25e10; --orange-bg:#fdebd7;
+--red:#c0392b; --red-bg:#fdecea;
+--gray-bg:#e8edef;
+}
+@media (prefers-color-scheme: dark){
+:root{ --bg:#121e24; --card:#1c2e3a; --line:#334a56; --text:#eef6f8; --muted:#9fc4cb; --brand-light:#16333d; --gray-bg:#334a56;}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-padding-bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+body{margin:0;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);padding-bottom:calc(76px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+header{background:linear-gradient(135deg,var(--navy),var(--brand-dark));color:#fff;padding:16px 16px 14px}
+header h1{margin:0;font-size:19px;letter-spacing:.5px}
+header p{margin:5px 0 0;font-size:12.5px;color:#cfe8ec;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding:12px}
+/* toolbar */
+.toolbar{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.toolbar-row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.t-field{display:flex;flex-direction:column;gap:4px}
+.t-field label{font-size:11px;color:var(--muted);font-weight:600}
+.t-field input{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:15px;font-weight:700;color:var(--text);background:transparent;width:110px}
+.t-field input[type="date"]{width:160px;font-weight:600}
+.btn{border:none;border-radius:9px;padding:9px 14px;font-size:13.5px;font-weight:700;cursor:pointer;min-height:40px}
+.btn-primary{background:var(--brand);color:#fff}
+.btn-ghost{background:var(--brand-light);color:var(--brand-dark)}
+.btn-danger-ghost{background:var(--red-bg);color:var(--red)}
+.toolbar-note{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.6}
+/* overview */
+.section-title{font-size:15px;font-weight:800;margin:16px 2px 8px;display:flex;align-items:center;gap:8px}
+.section-title small{font-weight:500;color:var(--muted);font-size:12px}
+.factory-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.fstat{background:var(--navy);color:#fff;border-radius:12px;padding:10px 12px}
+.fstat.k{font-size:11px;color:#9fc4cb}
+.fstat.v{font-size:20px;font-weight:800;margin-top:2px}
+.fstat.v small{font-size:12px;font-weight:600}
+.factory-hero{background:linear-gradient(135deg,var(--navy),var(--brand-dark));color:#fff;border-radius:14px;padding:12px 16px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fh-k{font-size:12.5px;color:#9fc4cb;font-weight:700}
+.fh-sub{font-size:11.5px;color:#cfe8ec;margin-top:4px;line-height:1.5}
+.fh-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.fh-v{font-size:44px;font-weight:800;color:#7fe3f0;line-height:1;font-variant-numeric:tabular-nums}
+.fh-right .badge{margin-top:0;font-size:12px;padding:4px 11px}
+.overview-grid{display:grid;grid-template-columns:1fr;gap:6px}
+@media (min-width:900px){.overview-grid{grid-template-columns:1fr 1fr}}
+.ov-row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;cursor:pointer;text-align:left;width:100%;font:inherit;color:inherit;min-height:56px;scroll-margin-bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.ov-row:active{border-color:var(--brand)}
+.ov-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.ov-top{display:flex;align-items:baseline;gap:8px}
+.ov-row .ln{font-size:14.5px;font-weight:800;white-space:nowrap}
+.ov-row .ppl{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}
+.bar{position:relative;height:9px;border-radius:6px;background:var(--gray-bg);overflow:hidden}
+.bar .fill{position:absolute;left:0;top:0;bottom:0;border-radius:6px;width:0;transition:width .3s ease}
+.bar .tick{position:absolute;top:0;bottom:0;left:83.33%;width:2px;background:rgba(28,46,58,.35)}
+@media (prefers-color-scheme: dark){.bar .tick{background:rgba(255,255,255,.45)}}
+.fill.f-low{background:var(--red)}
+.fill.f-slight{background:#d99a06}
+.fill.f-ok{background:var(--green)}
+.fill.f-tight{background:#e07b24}
+.fill.f-over{background:#96281b}
+.fill.f-none{background:transparent}
+.ov-side{display:flex;flex-direction:row;align-items:center;gap:8px;flex-shrink:0}
+.ov-row .eff{font-size:27px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.ov-side .badge{margin-top:0}
+.ov-right{display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex-shrink:0}
+.ov-right .badge{margin-top:0}
+.ov-tgt{font-size:10.5px;color:var(--muted);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.b-pass{background:var(--green-bg);color:var(--green)}
+.b-miss{background:var(--red-bg);color:var(--red)}
+@media (prefers-reduced-motion: reduce){.bar .fill{transition:none}}
+.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:3px 9px;margin-top:5px}
+.b-low{background:var(--red-bg);color:var(--red)}
+.b-slight{background:var(--yellow-bg);color:var(--yellow)}
+.b-ok{background:var(--green-bg);color:var(--green)}
+.b-tight{background:var(--orange-bg);color:var(--orange)}
+.b-over{background:var(--red-bg);color:#fff;background:var(--red)}
+.b-none{background:var(--gray-bg);color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:11.5px;color:var(--muted);line-height:1.5}
+/* tabs */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tab{flex:1 1 15%;min-width:86px;text-align:center;padding:8px 4px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:12.5px;font-weight:700;color:var(--muted);cursor:pointer;font-family:inherit;color:var(--muted)}
+.tab.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+.tab.eff{display:block;font-size:14px;font-weight:800;margin-top:1px}
+.group{display:none}
+.group.active{display:block}
+.params{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.param{flex:1;min-width:110px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.param label{display:block;font-size:11px;color:var(--muted);margin-bottom:3px;font-weight:600}
+.param input{width:100%;border:none;background:transparent;font-size:17px;font-weight:700;color:var(--text);padding:0}
+.param input:focus{outline:none}
+.field-row-2{grid-template-columns:repeat(2,1fr)}
+/* insight boxes */
+.insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px}
+.insight{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.insight.k{font-size:11px;color:var(--muted);font-weight:600}
+.insight.v{font-size:19px;font-weight:800;margin-top:3px}
+.insight.v small{font-size:12px;font-weight:600;color:var(--muted)}
+.insight.sub{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.5}
+.insight.sub.warn{color:var(--red);font-weight:700}
+.insight.eff-box{background:var(--navy);color:#fff;border-color:var(--navy)}
+.insight.eff-box.k{color:#9fc4cb}.insight.eff-box.v{font-size:28px;color:#7fe3f0}.insight.eff-box.sub{color:#cfe8ec}
+/* product cards */
+.item-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.item-card.top-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.item-card input.p-name{flex:1;border:none;background:transparent;font-size:15px;font-weight:700;color:var(--text);padding:6px 0;border-bottom:1px solid var(--line);min-width:0}
+.item-card input.p-name:focus{outline:none;border-bottom-color:var(--brand)}
+.del-btn{border:none;background:var(--red-bg);color:var(--red);width:36px;height:36px;border-radius:50%;font-size:17px;flex-shrink:0;cursor:pointer}
+.field-row{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.field-row +.field-row{margin-top:7px}
+.field{background:#f5f9fa;border-radius:8px;padding:5px 8px}
+@media (prefers-color-scheme: dark){.field{background:#243a46}}
+.field label{display:block;font-size:10px;color:var(--muted);margin-bottom:1px}
+.field input{width:100%;border:none;background:transparent;font-size:14.5px;font-weight:600;color:var(--text);padding:2px 0}
+.field input:focus{outline:none}
+.field.subtotal{background:var(--brand-light)}
+.field.subtotal.val{font-size:14.5px;font-weight:800;color:var(--brand-dark);padding:3px 0}
+@media (prefers-color-scheme: dark){.field.subtotal.val{color:#7fe3f0}}
+.add-btn{width:100%;border:1.5px dashed var(--brand);background:var(--card);color:var(--brand-dark);border-radius:10px;padding:12px;font-size:14px;font-weight:700;margin:2px 0 12px;cursor:pointer;min-height:44px}
+.empty-tip{background:var(--card);border:1px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--muted);font-size:13px;margin-bottom:8px}
+.group-summary{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+.group-summary.item{font-size:11px;color:var(--muted)}
+.group-summary.item b{display:block;font-size:15px;color:var(--text);margin-top:2px}
+.formula-note{font-size:11.5px;color:var(--muted);line-height:1.7;margin:10px 2px 0}
+.total-bar{position:fixed;bottom:0;left:0;right:0;background:var(--navy);color:#fff;padding:10px 16px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 -2px 10px rgba(0,0,0,.18);z-index:20}
+.total-bar.label{font-size:12.5px;font-weight:700}
+.total-bar.sub{font-size:10.5px;color:#9fc4cb;margin-top:2px;line-height:1.5}
+.total-bar.value{font-size:30px;font-weight:800;color:#7fe3f0;white-space:nowrap}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:var(--navy);color:#fff;font-size:13px;padding:10px 18px;border-radius:24px;z-index:50;display:none;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:88vw;text-align:center}
+@media (max-width:640px){
+.total-bar{position:static;box-shadow:none}
+body{padding-bottom:calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.fh-v{font-size:36px}
+.factory-stats{grid-template-columns:repeat(2,1fr)}
+.field-row{grid-template-columns:repeat(2,1fr)}
+.field-row-2{grid-template-columns:repeat(2,1fr)}
+.tab{flex:1 1 28%}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>安装线效率计算器 · 1—11线</h1>
+<p>效率 = 标准工时合计 ÷ 出勤工时合计（人数 × 每人工时）。看当日排产与人员安排是否合理，改任意数字即时重算。</p>
+</header>
+
+<div class="wrap">
+<!-- Overview -->
+<div class="section-title" style="margin-top:2px">全线总览 <small>点任意一行跳到该线明细 · 示例为 2026-12-08 修订版排产</small></div>
+<div class="factory-hero">
+<div>
+<div class="fh-k">全厂合并效率（11线）</div>
+<div class="fh-sub" id="fsEffSub">标准 — h / 出勤 — h</div>
+</div>
+<div class="fh-right"><div class="fh-v" id="fsEff">--</div><span class="badge b-none" id="fsEffBadge">未排产</span></div>
+</div>
+<div class="factory-stats">
+<div class="fstat"><div class="k">全厂出勤人数</div><div class="v" id="fsPeople">—</div></div>
+<div class="fstat"><div class="k">全厂排产件数</div><div class="v" id="fsQty">—</div></div>
+<div class="fstat"><div class="k">标准工时合计</div><div class="v" id="fsStd">—</div></div>
+<div class="fstat"><div class="k">出勤工时合计</div><div class="v" id="fsAttend">—</div></div>
+</div>
+<div class="overview-grid" id="overviewGrid"></div>
+<div class="legend">
+<span>合理性判定（进度条刻度 = 100%）：</span>
+<span class="badge b-low">＜70% 偏低</span>
+<span class="badge b-slight">70–85% 略低</span>
+<span class="badge b-ok">85–100% 合理</span>
+<span class="badge b-tight">100–110% 偏紧</span>
+<span class="badge b-over">＞110% 过高</span>
+<span class="badge b-none">未排产</span>
+</div>
+
+<!-- Toolbar -->
+<div class="toolbar">
+<div class="toolbar-row">
+<div class="t-field"><label>排产日期</label><input type="date" id="planDate" value="2026-12-08"></div>
+<div class="t-field"><label>全局每人工时 (h)</label><input type="number" id="globalHours" value="11.5" step="0.1" inputmode="decimal"></div>
+<button class="btn btn-primary" id="applyHoursBtn">每人工时应用到全部线</button>
+<button class="btn btn-ghost" id="importBtn">📥 导入排产表.xlsx</button>
+<input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+<button class="btn btn-ghost" id="copyBtn">📋 复制总览结论</button>
+<button class="btn btn-ghost" id="restoreBtn">恢复示例数据</button>
+<button class="btn btn-danger-ghost" id="clearBtn">清空全部</button>
+</div>
+<div class="toolbar-note">导入说明：排产表列序为 计划号、产线、生产单号、产品名称、当日排产量、出勤人数、图纸号、上线日期、标准工时、生产效率。同一产线同一计划号重复出现时，以后出现的为准。录入会自动保存在本机浏览器，关页面不丢。</div>
+</div>
+
+<!-- Detail -->
+<div class="section-title">各线明细 <small>每条线可改人数与每人工时，可增删产品行</small></div>
+<div class="tabs" id="tabs"></div>
+<div id="groups"></div>
+
+<p class="formula-note">
+计算口径（与原排产表公式一致）：小计标准工时(h) = 标准工时(秒/件) × 当日排产量 ÷ 3600；本线效率 = 标准工时合计 ÷（出勤人数 × 每人工时）。
+「干完需每人 X h」= 标准工时合计 ÷ 人数；「建议人数」= 标准工时合计 ÷ 每人工时 ÷ 目标效率，向上取整。
+</p>
+</div>
+
+<div class="total-bar">
+<div>
+<div class="label">全厂合并效率（11线）</div>
+<div class="sub" id="totalSub">标准工时合计 / 出勤工时合计</div>
+</div>
+<div class="value" id="totalEff">--</div>
+</div>
+<div class="toast" id="toast"></div>
+<div id="confirmMask" style="display:none;position:fixed;inset:0;background:rgba(20,35,45,.55);z-index:60;align-items:center;justify-content:center;padding:20px">
+  <div style="background:var(--card);border-radius:14px;padding:20px;max-width:360px;width:100%;box-shadow:0 10px 32px rgba(0,0,0,.3)">
+    <div id="confirmMsg" style="font-size:14.5px;line-height:1.6;margin-bottom:16px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-ghost" id="confirmCancel">取消</button>
+      <button class="btn btn-primary" id="confirmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var LS_KEY = 'installEffCalc_1to11_v1';
+
+var EXAMPLE_DATA = {
+date: '2026-12-08', globalHours: 11.5,
+lines: [
+{ people:17, hours:11.5, target:90, items:[
+{name:'折叠椅_FS-085610', plan:'264429-1', order:'26-08-744M', drawing:'CH0094T#', qty:236, std:1127.5},
+{name:'折叠椅_FFC-23005', plan:'262808-4', order:'26-06-794M', drawing:'FS0043T#', qty:200, std:948.3}
+]},
+{ people:0, hours:11.5, target:90, items:[]},
+{ people:14, hours:11.5, target:90, items:[
+{name:'搁杆架_RP-286', plan:'265405-3', order:'26-09-407M', drawing:'RP0070L#（DKN）', qty:72, std:874.5},
+{name:'搁杆架_RP-286', plan:'264007-1', order:'26-08-432M', drawing:'RP0070L#（DKN）', qty:630, std:874.5}
+]},
+{ people:8, hours:11.5, target:90, items:[
+{name:'网球架_MAC-25043', plan:'264915-10', order:'26-09-639M', drawing:'AC0523T#(DKN)', qty:200, std:1004.8}
+]},
+{ people:16, hours:11.5, target:90, items:[
+{name:'钓鱼椅_BD620-095408', plan:'265123-7', order:'26-08-367M', drawing:'CH0027TL#', qty:406, std:1824.6}
+]},
+{ people:17, hours:11.5, target:90, items:[
+{name:'钓鱼椅_BD620-096382-2', plan:'263441-1', order:'26-08-169M', drawing:'CH0023LMG#', qty:104, std:1150.7},
+{name:'钓鱼椅_CH-22023', plan:'265123-2', order:'26-08-367M', drawing:'CH0164T#', qty:200, std:1005.9},
+{name:'钓鱼椅_CH-23037', plan:'264852-7', order:'26-09-975M', drawing:'CH0147L#', qty:200, std:1126.5}
+]},
+{ people:18, hours:11.5, target:90, items:[
+{name:'钓鱼床_BD640-205338', plan:'265003-1', order:'26-09-750M', drawing:'BD0019T#', qty:350, std:2008.1}
+]},
+{ people:16, hours:11.5, target:90, items:[
+{name:'搁杆架_RP-23015', plan:'265405-11', order:'26-09-407M', drawing:'RP0143TL#（DKN）', qty:600, std:1029.7}
+]},
+{ people:12, hours:11.5, target:90, items:[
+{name:'EVA搁杆托_RST-23004', plan:'265405-9', order:'26-09-407M', drawing:'AC0131TL#(DKN)', qty:300, std:1288.2}
+]},
+{ people:14, hours:11.5, target:90, items:[
+{name:'桶架_MAC-22057-5', plan:'263654-15', order:'26-08-540M', drawing:'AC0272TL#', qty:100, std:1606.7},
+{name:'桶架_MAC-25068', plan:'263654-29', order:'26-08-540M', drawing:'AC0522TL#', qty:127, std:1219.8},
+{name:'托盘_TY-23001', plan:'263487-13', order:'26-08-137M', drawing:'AC0121L#(DKN)', qty:68, std:2428.9}
+]},
+{ people:18, hours:11.5, target:90, items:[
+{name:'钓鱼箱_SB-311-1白色', plan:'262491-1', order:'26-06-975M', drawing:'YX363#', qty:110, std:5508}
+]}
+]
+};
+
+function judge(eff, hasData){
+if(!hasData) return {label:'未排产', cls:'b-none'};
+if(eff < 70) return {label:'偏低 · 人员偏多/排产不足', cls:'b-low'};
+if(eff < 85) return {label:'略低', cls:'b-slight'};
+if(eff <= 100) return {label:'合理', cls:'b-ok'};
+if(eff <= 110) return {label:'偏紧', cls:'b-tight'};
+return {label:'过高 · 大概率干不完', cls:'b-over'};
+}
+var SHORT={'b-low':'偏低','b-slight':'略低','b-ok':'合理','b-tight':'偏紧','b-over':'过高','b-none':'未排产'};
+var FILLC={'b-low':'f-low','b-slight':'f-slight','b-ok':'f-ok','b-tight':'f-tight','b-over':'f-over','b-none':'f-none'};
+function fmt(n, d){ return n.toLocaleString('zh-CN',{minimumFractionDigits:(d==null?1:d), maximumFractionDigits:(d==null?1:d)});}
+function toast(msg){
+var t=document.getElementById('toast'); t.textContent=msg; t.style.display='block';
+clearTimeout(t._h); t._h=setTimeout(function(){t.style.display='none';},2600);
+}
+
+var tabsEl=document.getElementById('tabs'), groupsEl=document.getElementById('groups'), ovEl=document.getElementById('overviewGrid');
+var activeLine=0;
+var lineStats=[]; // computed per line for overview/copy
+
+function buildAll(data){
+tabsEl.innerHTML=''; groupsEl.innerHTML=''; ovEl.innerHTML='';
+for(var i=0;i<11;i++){
+(function(idx){
+var d=data.lines[idx]||{people:0,hours:11.5,target:90,items:[]};
+var tab=document.createElement('button');
+tab.className='tab'+(idx===activeLine?' active':'');
+tab.innerHTML='安装'+(idx+1)+'线<span class="eff">--</span>';
+tab.addEventListener('click',function(){switchTab(idx);});
+tabsEl.appendChild(tab);
+
+var card=document.createElement('button');
+card.className='ov-row';
+card.innerHTML='<span class="ov-main"><span class="ov-top"><span class="ln">安装'+(idx+1)+'线</span><span class="ppl">0 人</span></span><span class="bar"><span class="fill f-none"></span><span class="tick"></span></span></span><span class="ov-right"><span class="ov-side"><span class="eff">—</span><span class="badge b-none">未排产</span></span><span style="display:flex;align-items:center;gap:6px"><span class="ov-tgt">目标 90%</span><span class="badge b-none tgt-badge" style="margin-top:0">未排产</span></span></span>';
+card.addEventListener('click',function(){ switchTab(idx); document.getElementById('detailAnchor').scrollIntoView({behavior:'smooth',block:'start'});});
+ovEl.appendChild(card);
+
+var g=document.createElement('div');
+g.className='group'+(idx===activeLine?' active':'');
+g.innerHTML=
+'<div class="params">'
++'<div class="param"><label>出勤人数</label><input type="number" class="people" value="'+(d.people||'')+'" placeholder="0" inputmode="decimal"></div>'
++'<div class="param"><label>每人工时 (h)</label><input type="number" class="hours" value="'+(d.hours==null?11.5:d.hours)+'" step="0.1" inputmode="decimal"></div>'
++'<div class="param"><label>本线目标效率 (%)</label><input type="number" class="target" value="'+(d.target==null?90:d.target)+'" step="1" inputmode="decimal"></div>'
++'</div>'
++'<div class="insights">'
++'<div class="insight eff-box"><div class="k">本线效率</div><div class="v effVal">--</div><div class="sub effJudge"></div></div>'
++'<div class="insight"><div class="k">标准工时 / 出勤工时</div><div class="v"><span class="stdH">0</span><small> h / </small><span class="attH">0</span><small> h</small></div><div class="sub">排产 <b class="qtySum">0</b> 件</div></div>'
++'<div class="insight"><div class="k">干完需每人</div><div class="v needH">—</div><div class="sub needSub"></div></div>'
++'<div class="insight"><div class="k">建议人数（按本线目标）</div><div class="v sugP">—</div><div class="sub sugSub"></div></div>'
++'</div>'
++'<div class="item-list"></div>'
++'<button class="add-btn">＋ 添加产品</button>'
++'<div class="group-summary"><div class="item">标准工时合计<b class="sumStd">0 h</b></div><div class="item">出勤工时合计<b class="sumAtt">0 h</b></div><div class="item">产品行数<b class="sumRows">0</b></div></div>';
+var list=g.querySelector('.item-list');
+if(d.items && d.items.length){ d.items.forEach(function(it){ addItem(list,it);});}
+else { var e=document.createElement('div'); e.className='empty-tip'; e.textContent='当日未排产 — 点下方「添加产品」录入，或导入排产表自动填充。'; list.appendChild(e);}
+g.querySelector('.add-btn').addEventListener('click',function(){
+var tip=list.querySelector('.empty-tip'); if(tip) tip.remove();
+addItem(list,{name:'',plan:'',order:'',drawing:'',qty:'',std:''}); update();
+});
+g.querySelector('.people').addEventListener('input',update);
+g.querySelector('.hours').addEventListener('input',update);
+g.querySelector('.target').addEventListener('input',update);
+groupsEl.appendChild(g);
+})(i);
+}
+// anchor for scroll
+var anchor=document.createElement('div'); anchor.id='detailAnchor';
+groupsEl.parentNode.insertBefore(anchor, groupsEl);
+}
+
+function addItem(list, item){
+var card=document.createElement('div');
+card.className='item-card';
+card.innerHTML=
+'<div class="top-row"><input type="text" class="p-name" value="'+esc(item.name)+'" placeholder="产品名称"><button class="del-btn" aria-label="删除">×</button></div>'
++'<div class="field-row">'
++'<div class="field"><label>计划号</label><input type="text" class="p-plan" value="'+esc(item.plan)+'"></div>'
++'<div class="field"><label>生产单号</label><input type="text" class="p-order" value="'+esc(item.order)+'"></div>'
++'<div class="field"><label>图纸号</label><input type="text" class="p-drawing" value="'+esc(item.drawing)+'"></div>'
++'<div class="field"><label>当日排产量</label><input type="number" class="p-qty" value="'+(item.qty===''?'':item.qty)+'" placeholder="0" inputmode="decimal"></div>'
++'</div>'
++'<div class="field-row field-row-2">'
++'<div class="field"><label>标准工时 (秒/件)</label><input type="number" class="p-std" value="'+(item.std===''?'':item.std)+'" placeholder="0" inputmode="decimal"></div>'
++'<div class="field subtotal"><label>小计标准工时 (h)</label><div class="val subVal">0.0</div></div>'
++'</div>';
+card.querySelector('.del-btn').addEventListener('click',function(){ card.remove(); update();});
+var inputs=card.querySelectorAll('input');
+for(var k=0;k<inputs.length;k++) inputs[k].addEventListener('input',update);
+list.appendChild(card);
+}
+function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+
+function switchTab(idx){
+activeLine=idx;
+var tabs=document.querySelectorAll('.tab'), groups=document.querySelectorAll('.group');
+for(var i=0;i<tabs.length;i++){ tabs[i].classList.toggle('active',i===idx); groups[i].classList.toggle('active',i===idx);}
+}
+
+function collectData(){
+var data={ date:document.getElementById('planDate').value, globalHours:parseFloat(document.getElementById('globalHours').value)||11.5, lines:[]};
+document.querySelectorAll('.group').forEach(function(g){
+var line={ people:parseFloat(g.querySelector('.people').value)||0, hours:parseFloat(g.querySelector('.hours').value)||0, target:parseFloat(g.querySelector('.target').value)||90, items:[]};
+g.querySelectorAll('.item-card').forEach(function(c){
+line.items.push({ name:c.querySelector('.p-name').value, plan:c.querySelector('.p-plan').value, order:c.querySelector('.p-order').value, drawing:c.querySelector('.p-drawing').value,
+qty:parseFloat(c.querySelector('.p-qty').value)||'', std:parseFloat(c.querySelector('.p-std').value)||''});
+});
+data.lines.push(line);
+});
+return data;
+}
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(collectData()));}catch(e){}}
+
+function update(){
+var grandStd=0, grandAtt=0, grandPeople=0, grandQty=0;
+lineStats=[];
+var groups=document.querySelectorAll('.group');
+var tabs=document.querySelectorAll('.tab');
+var cards=ovEl.querySelectorAll('.ov-row');
+groups.forEach(function(g, i){
+var people=parseFloat(g.querySelector('.people').value)||0;
+var hours=parseFloat(g.querySelector('.hours').value)||0;
+var targetPct=parseFloat(g.querySelector('.target').value)||0;
+var target=targetPct/100;
+var stdSec=0, qtySum=0, rows=0;
+g.querySelectorAll('.item-card').forEach(function(c){
+var qty=parseFloat(c.querySelector('.p-qty').value)||0;
+var std=parseFloat(c.querySelector('.p-std').value)||0;
+var sub=std*qty;
+c.querySelector('.subVal').textContent=fmt(sub/3600)+' h';
+stdSec+=sub; qtySum+=qty; rows++;
+});
+var stdH=stdSec/3600, attH=people*hours;
+var hasData = rows>0 && qtySum>0;
+var eff = attH>0? (stdH/attH*100): null;
+var j=judge(eff==null?0:eff, hasData && eff!=null);
+// insights
+g.querySelector('.effVal').textContent = (hasData && eff!=null)? fmt(eff)+'%':'--';
+g.querySelector('.effJudge').innerHTML = (hasData && eff!=null)? '<span class="badge '+j.cls+'">'+j.label+'</span> <span style="font-size:11.5px">目标 '+fmt(targetPct,0)+'% · '+(eff>=targetPct?'已达标（+'+fmt(eff-targetPct)+'）':'差 '+fmt(targetPct-eff)+' 个百分点')+'</span>': '<span class="badge b-none">未排产</span>';
+g.querySelector('.stdH').textContent=fmt(stdH);
+g.querySelector('.attH').textContent=fmt(attH);
+g.querySelector('.qtySum').textContent=qtySum.toLocaleString('zh-CN');
+// need per person
+var needEl=g.querySelector('.needH'), needSub=g.querySelector('.needSub');
+if(people>0 && hasData){
+var need=stdH/people;
+needEl.innerHTML=fmt(need)+' <small>h / 人</small>';
+if(need>hours){ needSub.innerHTML='<span style="color:var(--red);font-weight:700">超出每人工时 '+fmt(need-hours)+' h，需加班或加人</span>'; needSub.className='sub warn';}
+else { needSub.textContent='在每人工时 '+fmt(hours,1)+' h 以内，余量 '+fmt(hours-need)+' h'; needSub.className='sub';}
+} else { needEl.textContent='—'; needSub.textContent=people<=0?'未填出勤人数':'暂无排产'; needSub.className='sub';}
+// suggested people
+var sugEl=g.querySelector('.sugP'), sugSub=g.querySelector('.sugSub');
+if(hasData && hours>0 && target>0){
+var sug=Math.ceil(stdH/hours/target);
+sugEl.innerHTML=sug+' <small>人（现 '+people+' 人）</small>';
+var diff=sug-people;
+sugSub.textContent = diff>0? '比现人数多 '+diff+' 人 → 建议加 '+diff+' 人或减产': (diff<0? '比现人数少 '+(-diff)+' 人 → 可调出 '+(-diff)+' 人支援他线': '与现人数一致，安排合理');
+} else { sugEl.textContent='—'; sugSub.textContent='暂无排产';}
+g.querySelector('.sumStd').textContent=fmt(stdH)+' h';
+g.querySelector('.sumAtt').textContent=fmt(attH)+' h';
+g.querySelector('.sumRows').textContent=rows;
+tabs[i].querySelector('.eff').textContent=(hasData && eff!=null)?fmt(eff)+'%':'--';
+// overview row
+var oc=cards[i];
+var effEl=oc.querySelector('.eff');
+effEl.textContent=(hasData && eff!=null)?fmt(eff)+'%':'—';
+effEl.style.color = (hasData && eff!=null)? (j.cls==='b-ok'?'var(--green)':(j.cls==='b-slight'?'#b8860b':(j.cls==='b-tight'?'var(--orange)':'var(--red)'))): 'var(--muted)';
+oc.querySelector('.ppl').textContent=people+' 人';
+var fill=oc.querySelector('.fill');
+fill.style.width=(hasData && eff!=null)?(Math.min(eff,120)/120*100)+'%':'0%';
+fill.className='fill '+FILLC[j.cls];
+var b=oc.querySelector('.badge'); b.className='badge '+j.cls; b.textContent=SHORT[j.cls];
+var tgtEl=oc.querySelector('.ov-tgt');
+tgtEl.textContent='目标 '+fmt(targetPct,0)+'%';
+var tb=oc.querySelector('.tgt-badge');
+if(hasData && eff!=null && targetPct>0){ var gap=eff-targetPct; tb.className='badge tgt-badge '+(gap>=0?'b-pass':'b-miss'); tb.textContent=gap>=0?('达标 +'+fmt(gap)):('差 '+fmt(-gap));}
+else { tb.className='badge tgt-badge b-none'; tb.textContent='未排产';}
+lineStats.push({line:i+1, people:people, hours:hours, target:targetPct, qty:qtySum, stdH:stdH, attH:attH, eff:eff, hasData:hasData, judge:j.label,
+need:(people>0?stdH/people:null), sug:(hasData&&hours>0&&target>0?Math.ceil(stdH/hours/target):null)});
+grandStd+=stdH; grandAtt+=attH; grandPeople+=people; grandQty+=qtySum;
+});
+document.getElementById('fsPeople').innerHTML=grandPeople+' <small>人</small>';
+document.getElementById('fsQty').innerHTML=grandQty.toLocaleString('zh-CN')+' <small>件</small>';
+document.getElementById('fsStd').innerHTML=fmt(grandStd)+' <small>h</small>';
+document.getElementById('fsAttend').innerHTML=fmt(grandAtt)+' <small>h</small>';
+var totEff = grandAtt>0? grandStd/grandAtt*100 : null;
+var tj=judge(totEff==null?0:totEff, totEff!=null);
+document.getElementById('fsEff').textContent = totEff!=null? fmt(totEff)+'%':'--';
+var fb=document.getElementById('fsEffBadge'); fb.className='badge '+tj.cls; fb.textContent=SHORT[tj.cls];
+document.getElementById('fsEffSub').textContent='标准 '+fmt(grandStd)+'h / 出勤 '+fmt(grandAtt)+'h · '+grandPeople+' 人 · '+grandQty.toLocaleString('zh-CN')+' 件';
+var totalEffEl=document.getElementById('totalEff');
+if(grandAtt>0){ totalEffEl.textContent=fmt(grandStd/grandAtt*100)+'%';}
+else totalEffEl.textContent='--';
+document.getElementById('totalSub').textContent='标准 '+fmt(grandStd)+'h / 出勤 '+fmt(grandAtt)+'h · 共 '+grandPeople+' 人 · '+grandQty.toLocaleString('zh-CN')+' 件';
+save();
+}
+
+/* toolbar actions */
+document.getElementById('globalHours').addEventListener('input',save);
+document.getElementById('planDate').addEventListener('change',save);
+document.getElementById('applyHoursBtn').addEventListener('click',function(){
+var v=parseFloat(document.getElementById('globalHours').value)||11.5;
+document.querySelectorAll('.group.hours').forEach(function(inp){ inp.value=v;});
+update(); toast('已将每人工时 '+v+' h 应用到全部 11 条线');
+});
+var _confirmCb=null;
+function showConfirm(msg, cb){ document.getElementById('confirmMsg').textContent=msg; document.getElementById('confirmMask').style.display='flex'; _confirmCb=cb; }
+document.getElementById('confirmCancel').addEventListener('click',function(){ document.getElementById('confirmMask').style.display='none'; _confirmCb=null; });
+document.getElementById('confirmOk').addEventListener('click',function(){ document.getElementById('confirmMask').style.display='none'; if(_confirmCb) _confirmCb(); _confirmCb=null; });
+document.getElementById('restoreBtn').addEventListener('click',function(){
+showConfirm('恢复为 2026-12-08 示例数据？当前录入会被覆盖。', function(){ loadData(JSON.parse(JSON.stringify(EXAMPLE_DATA))); toast('已恢复示例数据（2026-12-08 修订版）'); });
+});
+document.getElementById('clearBtn').addEventListener('click',function(){
+showConfirm('清空全部 11 条线的产品和人数？此操作不可恢复。', function(){ var empty={date:document.getElementById('planDate').value, globalHours:parseFloat(document.getElementById('globalHours').value)||11.5, lines:[]};
+for(var i=0;i<11;i++) empty.lines.push({people:0,hours:parseFloat(document.getElementById('globalHours').value)||11.5,target:90,items:[]});
+loadData(empty); toast('已清空全部'); });
+});
+document.getElementById('copyBtn').addEventListener('click',function(){
+var date=document.getElementById('planDate').value||'';
+var lines=['','判定：<70%偏低 / 70–85%略低 / 85–100%合理 / 100–110%偏紧 / >110%过高',''];
+var needAction=[];
+lineStats.forEach(function(s){
+if(!s.hasData){ lines.push('安装'+s.line+'线：未排产'); return;}
+var t='安装'+s.line+'线：效率 '+fmt(s.eff)+'%（'+s.judge+'）· 目标'+fmt(s.target,0)+'%（'+(s.eff>=s.target?'达标 +'+fmt(s.eff-s.target):'未达标，差'+fmt(s.target-s.eff)+'个百分点')+'）· '+s.people+'人 · 排产'+s.qty+'件 · 标准'+fmt(s.stdH)+'h/出勤'+fmt(s.attH)+'h';
+if(s.need!=null) t+=' · 干完需每人'+fmt(s.need)+'h';
+if(s.sug!=null && s.sug!==s.people) t+=' · 建议'+s.sug+'人('+(s.sug-s.people>0?'+':'')+(s.sug-s.people)+')';
+lines.push(t);
+if(s.eff<70||s.eff>110) needAction.push('安装'+s.line+'线 '+fmt(s.eff)+'% '+s.judge);
+});
+var tot=document.getElementById('totalEff').textContent;
+lines.push('','全厂合并效率：'+tot+'（标准 '+document.getElementById('fsStd').textContent.trim()+' / 出勤 '+document.getElementById('fsAttend').textContent.trim()+'，共 '+document.getElementById('fsPeople').textContent.trim()+'）');
+if(needAction.length) lines.push('⚠ 需关注：'+needAction.join('；'));
+var text=lines.join('\n');
+function done(){ toast('总览结论已复制，可粘贴到微信群');}
+if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done).catch(function(){ fallbackCopy(text); done();});}
+else { fallbackCopy(text); done();}
+});
+function fallbackCopy(text){
+var ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
+document.body.appendChild(ta); ta.select(); try{document.execCommand('copy');}catch(e){} ta.remove();
+}
+
+/* import xlsx */
+document.getElementById('importBtn').addEventListener('click',function(){ document.getElementById('fileInput').click();});
+document.getElementById('fileInput').addEventListener('change',function(e){
+var file=e.target.files[0]; if(!file) return;
+var reader=new FileReader();
+reader.onload=function(ev){
+try{
+var wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array'});
+var ws=wb.Sheets[wb.SheetNames[0]];
+var rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+var data=parseSchedule(rows);
+if(!data){ toast('未识别到排产数据，请检查表格列序'); return;}
+loadData(data);
+toast('导入成功：已按产线分组填充（重复计划号以最后出现为准）');
+}catch(err){ toast('导入失败：'+err.message);}
+e.target.value='';
+};
+reader.readAsArrayBuffer(file);
+});
+function parseSchedule(rows){
+// locate header row containing 计划号
+var start=-1;
+for(var r=0;r<rows.length;r++){ if(String(rows[r][0]).indexOf('计划号')>=0){ start=r; break;}}
+if(start<0) start=-1;
+var gh=parseFloat(document.getElementById('globalHours').value)||11.5;
+var map={}; // key lineIdx|plan -> item; order preserved by last write + seq
+var peopleMap={}, dateVal='';
+var seq=0;
+for(var i=start+1;i<rows.length;i++){
+var row=rows[i]; if(!row) continue;
+var plan=String(row[0]==null?'':row[0]).trim();
+var lineStr=String(row[1]==null?'':row[1]);
+var m=lineStr.match(/(\d+)/); if(!plan||!m) continue;
+var li=parseInt(m[1],10); if(li<1||li>11) continue;
+var ppl=parseFloat(row[5]); if(!isNaN(ppl)&&ppl>0) peopleMap[li]=ppl;
+var dv=row[7]; if(dv){ if(typeof dv==='number'){ var d=XLSX.SSF.parse_date_code(dv); if(d) dateVal=d.y+'-'+String(d.m).padStart(2,'0')+'-'+String(d.d).padStart(2,'0');} else { var ds=String(dv).slice(0,10); if(/^\d{4}-\d{2}-\d{2}$/.test(ds)) dateVal=ds;}}
+var key=li+'|'+plan;
+map[key]={ _seq:seq++, line:li, item:{ name:String(row[3]==null?'':row[3]).trim(), plan:plan, order:String(row[2]==null?'':row[2]).trim(), drawing:String(row[6]==null?'':row[6]).trim(), qty:parseFloat(row[4])||'', std:parseFloat(row[8])||''}};
+}
+var keys=Object.keys(map); if(!keys.length) return null;
+// 导入不覆盖各线已填的目标：沿用当前页面上各线的目标值
+var curTargets=[]; document.querySelectorAll('.group .target').forEach(function(inp){ curTargets.push(parseFloat(inp.value)||90);});
+var lines=[]; for(var k=0;k<11;k++) lines.push({people:peopleMap[k+1]||0, hours:gh, target:(curTargets[k]==null?90:curTargets[k]), items:[]});
+keys.sort(function(a,b){return map[a]._seq-map[b]._seq;}).forEach(function(key){ lines[map[key].line-1].items.push(map[key].item);});
+return { date:dateVal||document.getElementById('planDate').value, globalHours:gh, lines:lines};
+}
+
+function loadData(data){
+document.getElementById('planDate').value=data.date||'2026-12-08';
+document.getElementById('globalHours').value=(data.globalHours==null?11.5:data.globalHours);
+var oldAnchor=document.getElementById('detailAnchor'); if(oldAnchor) oldAnchor.remove();
+buildAll(data); update();
+}
+
+/* init */
+(function init(){
+var saved=null;
+try{ saved=JSON.parse(localStorage.getItem(LS_KEY)||'null');}catch(e){}
+if(saved && saved.lines && saved.lines.length===11){ loadData(saved);}
+else { loadData(JSON.parse(JSON.stringify(EXAMPLE_DATA)));}
+})();
+</script>
+</body>
+</html>
